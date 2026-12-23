@@ -63,7 +63,7 @@ public:
                     return fail(BookError::InvalidData);
                 }
                 const auto due = now.utc_ms + remaining;
-                if (record.due_utc_ms != due) {
+                if (moved_beyond_jitter(record.due_utc_ms, due)) {
                     record.due_utc_ms = due;
                     changed = true;
                 }
@@ -439,6 +439,13 @@ private:
         std::uint64_t due = 0, civil = 0;
         unsigned weekday_bit = 0, minute = 0;
     };
+    // The UTC clock and the monotonic clock are sampled separately, so their offset
+    // wobbles by a few milliseconds between samples. Smaller differences are noise,
+    // not a clock change, and must not be written to disk.
+    static constexpr std::uint64_t clock_jitter_ms = 1000;
+    static bool moved_beyond_jitter(std::uint64_t a, std::uint64_t b) {
+        return a > b + clock_jitter_ms || b > a + clock_jitter_ms;
+    }
     bool update_conflicts(ScheduleSnapshot& candidate, ClockSample now, bool& changed,
                           std::uint64_t replaced_id = 0) {
         last_now_ = now;
@@ -468,7 +475,8 @@ private:
                     }
                 }
                 // Update the record's due_utc_ms to the projected civil time for persistence across restarts
-                if (row.due_utc_ms != time.due) {
+                // (only for real clock changes: the conflict check above still uses the fresh value)
+                if (moved_beyond_jitter(row.due_utc_ms, time.due)) {
                     candidate.records[i].due_utc_ms = time.due;
                     changed = true;
                 }

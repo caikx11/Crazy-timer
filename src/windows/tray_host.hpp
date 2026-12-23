@@ -720,9 +720,13 @@ class Panel {
     void sync_list() {
         std::wstring signature;
         for (const auto& record : book_.list()) {
+            // Only what the list shows: the due time is displayed to the minute, so it is rounded
+            // to the minute here (stored values may wobble by a few milliseconds).
             signature += std::to_wstring(record.id) + L":" + std::to_wstring(record.occurrence_id) + L":" +
-                std::to_wstring(record.due_utc_ms) + L":" + std::to_wstring(static_cast<int>(record.state)) +
-                (record.paused ? L"p:" : L"a:") + std::to_wstring(record.conflict_with) + L";";
+                std::to_wstring(effective_due_utc_ms(record) / 60000) + L":" + std::to_wstring(static_cast<int>(record.state)) +
+                (record.paused ? L"p:" : L"a:") + std::to_wstring(record.conflict_with) + L":" +
+                std::to_wstring(static_cast<int>(record.action)) + (record.force_shutdown ? L"f:" : L"n:") +
+                std::to_wstring(static_cast<int>(record.kind)) + L":" + std::to_wstring(record.minutes) + L";";
         }
         if (signature == list_signature_) {
             if (reveal_selected_) {
@@ -934,7 +938,6 @@ class Panel {
             SetWindowTextW(duration_, minutes.c_str()); SetFocus(duration_); SendMessageW(duration_, EM_SETSEL, 0, -1);
         } else if (id == schedule_id) {
             const bool editing = editing_id_ != 0;
-            const auto now = clock_sample();
             const auto action = selected_action();
             const auto civil = selected_civil();
             bool ok = false;
@@ -943,6 +946,9 @@ class Panel {
                 return;
             }
             if (!editing && !confirm_additional_schedule()) return;
+            // Read the clock only after the modal prompt: the time spent answering it must not
+            // be taken off the new schedule.
+            const auto now = clock_sample();
             switch (selected_kind()) {
                 case ScheduleKind::Duration: ok = editing ? book_.edit(editing_id_, action, duration_text(), now) :
                     book_.create(action, duration_text(), now); break;

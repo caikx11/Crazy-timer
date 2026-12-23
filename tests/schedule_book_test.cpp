@@ -13,9 +13,11 @@ void check(bool value, const char* description) {
 struct MemoryStorage : ScheduleStorage {
     LoadResult data{LoadStatus::Missing, {}};
     bool fail_save = false;
+    int saves = 0;
     LoadResult load() override { return data; }
     bool save(const ScheduleSnapshot& value) override {
         if (fail_save || !valid_snapshot(value)) return false;
+        ++saves;
         data = {LoadStatus::Loaded, value};
         return true;
     }
@@ -822,6 +824,25 @@ void preferences_never_overwrite_unloaded_data() {
     check(fresh.initialize({0, 0}) && fresh.set_locale(1) && fresh.list().size() == 1,
           "after loading, preferences keep the schedules");
 }
+void clock_jitter_does_not_rewrite_the_file() {
+    MemoryStorage storage;
+    ScheduleBook book(storage);
+    check(book.initialize({1000000, 5000}) && book.create(Action::Shutdown, L"30", {1000000, 5000}), "prepare jitter schedule");
+    const int baseline = storage.saves;
+    // The two clocks advance 250 ms per tick, with a few ms of independent noise.
+    const std::int64_t noise[] = {3, -4, 6, -2, 5, -6, 1, 4, -3, 2};
+    std::uint64_t utc = 1000000, mono = 5000;
+    for (const auto n : noise) {
+        utc += 250; mono += 250;
+        check(book.tick({utc + n, mono}).empty() && book.reconcile({utc - n, mono}), "ticks and reconciles during jitter");
+    }
+    check(storage.saves == baseline, "millisecond clock jitter never rewrites the schedule file");
+    // A real clock change (the PC clock moved one hour forward) is still checkpointed.
+    check(book.reconcile({utc + 3600000, mono}) && storage.saves == baseline + 1 &&
+          book.list()[0].due_utc_ms > utc + 3600000, "a real clock change is still saved");
+    // The countdown itself is unaffected by the jitter.
+    check(book.remaining_ms(1, {utc, mono}) == 30 * 60000 - (mono - 5000), "remaining time follows the monotonic clock");
+}
 void failed_power_request_is_not_repeated_after_restart() {
     MemoryStorage storage;
     ScheduleBook book(storage);
@@ -837,6 +858,7 @@ void failed_power_request_is_not_repeated_after_restart() {
           backend.requests == 1, "failed request never repeats after restart and is not shown as completed");
 }
 int main() {
+    clock_jitter_does_not_rewrite_the_file();
     preferences_never_overwrite_unloaded_data();
     force_shutdown_is_explicit_per_schedule();
     failed_power_request_is_not_repeated_after_restart();
