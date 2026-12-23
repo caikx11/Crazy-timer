@@ -231,6 +231,7 @@ class Panel {
     std::wstring list_signature_;
     std::wstring conflict_signature_;
     bool rebuilding_list_ = false;
+    bool reveal_selected_ = false; // scroll the list to the selected row after the next rebuild
     std::unordered_set<std::uint64_t> warned_;
     WarningTracker warnings_;
     NOTIFYICONDATAW tray_{};
@@ -724,10 +725,19 @@ class Panel {
                 std::to_wstring(record.due_utc_ms) + L":" + std::to_wstring(static_cast<int>(record.state)) +
                 (record.paused ? L"p:" : L"a:") + std::to_wstring(record.conflict_with) + L";";
         }
-        if (signature == list_signature_) return;
+        if (signature == list_signature_) {
+            if (reveal_selected_) {
+                for (size_t row = 0; row < displayed_ids_.size(); ++row)
+                    if (displayed_ids_[row] == selected_id_) { ListView_EnsureVisible(list_, static_cast<int>(row), FALSE); break; }
+                reveal_selected_ = false;
+            }
+            return;
+        }
         list_signature_ = signature;
         if (!selected_record()) selected_id_ = book_.list().empty() ? 0 : book_.list().front().id;
         rebuilding_list_ = true;
+        // Rebuilding resets the list's scroll position; remember it to put it back.
+        const int previous_top = ListView_GetTopIndex(list_);
         SendMessageW(list_, WM_SETREDRAW, FALSE, 0);
         ListView_DeleteAllItems(list_);
         displayed_ids_.clear();
@@ -749,6 +759,20 @@ class Panel {
             ListView_SetItemText(list_, row, 4, rule.data());
             if (record.id == selected_id_) ListView_SetItemState(list_, row, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
         }
+        if (const int count = ListView_GetItemCount(list_); count > 0) {
+            int target = 0;
+            if (reveal_selected_) {
+                // A schedule was just added or edited: make sure its row can be seen.
+                for (int row = 0; row < count; ++row)
+                    if (displayed_ids_[static_cast<size_t>(row)] == selected_id_) { target = row; break; }
+            } else {
+                // Passive refresh: keep the row that was at the top of the visible area.
+                const int per_page = (std::max)(1, ListView_GetCountPerPage(list_));
+                target = (std::min)(count - 1, (std::max)(0, previous_top) + per_page - 1);
+            }
+            ListView_EnsureVisible(list_, target, FALSE);
+        }
+        reveal_selected_ = false;
         SendMessageW(list_, WM_SETREDRAW, TRUE, 0);
         InvalidateRect(list_, nullptr, TRUE);
         rebuilding_list_ = false;
@@ -893,6 +917,7 @@ class Panel {
             }
             if (ok) {
                 selected_id_ = editing ? editing_id_ : book_.list().back().id;
+                reveal_selected_ = true;
                 ok = book_.set_force_shutdown(selected_id_, force_checked());
                 editing_id_ = 0;
             }
