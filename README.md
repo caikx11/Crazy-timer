@@ -6,7 +6,7 @@ A minimalist shutdown, sleep and hibernate scheduler for Windows, built as a [Wi
 
 ## What it does
 
-Crazy Time schedules shutdown, sleep or hibernate on Windows. Each schedule can be **by duration** (1 minute to 7 days), at a **date and time**, or **repeating on chosen weekdays**. You can keep several schedules at once, edit, pause, cancel a single occurrence, postpone it by 10 minutes, or delete it. The list is restored when the app reopens.
+Crazy Time schedules shutdown, sleep or hibernate on Windows. Each schedule can be **by duration** (1 minute to 7 days), at a **date and time**, or **repeating on chosen weekdays**. You can keep several schedules at once, edit, pause, cancel a single occurrence, add more time to it (10 minutes to 2 hours), or delete it. Adding a schedule never replaces an existing one, so the app asks you to confirm when another is already active. The list is restored when the app reopens.
 
 - Countdown warnings at 30, 15, 10, 5 and 1 minute, with optional sound.
 - Schedules at the same instant are detected and refused.

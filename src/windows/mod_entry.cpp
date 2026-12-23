@@ -4,7 +4,7 @@
 // @name:pt-BR      Crazy Time
 // @description     Schedule shutdown, sleep or hibernate from a tray icon, with warnings and weekly repeats.
 // @description:pt-BR Agende desligar, suspender ou hibernar pelo ícone da barra, com avisos e repetição semanal.
-// @version         0.7.0
+// @version         0.7.1
 // @author          caikx11
 // @github          https://github.com/caikx11
 // @license         MIT
@@ -34,7 +34,8 @@ notification area. Português abaixo.
 - Schedule an action **by duration** (1 minute to 7 days), at a **date and time**,
   or **repeating on chosen weekdays**.
 - Keep several schedules at once: edit, pause, cancel one occurrence,
-  postpone it by 10 minutes, or delete.
+  add more time (10 min, 30 min, 1 h or 2 h), or delete. Adding a schedule never
+  replaces an existing one, so you are asked to confirm when another is active.
 - Countdown warnings at 30, 15, 10, 5 and 1 minute, with optional sound.
 - Schedules at the same instant are detected and refused.
 - Optional per-schedule "force apps to close" (shutdown only), off by default,

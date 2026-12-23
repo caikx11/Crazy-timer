@@ -37,7 +37,7 @@ foreach ($part in $parts) {
 # Quoted -D values lose their quotes through Windows PowerShell 5.1, so the mod identity
 # comes from a generated prelude instead of editing the official launcher.
 $prelude = Join-Path $output 'mod-identity.h'
-[IO.File]::WriteAllText($prelude, '#define WH_MOD_ID L"local@crazy-time"' + "`n" + '#define WH_MOD_VERSION L"0.7.0"' + "`n", [Text.UTF8Encoding]::new($false))
+[IO.File]::WriteAllText($prelude, '#define WH_MOD_ID L"local@crazy-time"' + "`n" + '#define WH_MOD_VERSION L"0.7.1"' + "`n", [Text.UTF8Encoding]::new($false))
 $arguments = @(
     '-std=c++23', '-O2', '-shared', '-Wall', '-Wextra',
     '-DUNICODE', '-D_UNICODE', '-DWINVER=0x0A00', '-D_WIN32_WINNT=0x0A00',

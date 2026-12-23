@@ -883,6 +883,42 @@ class Panel {
         if (!shutdown) set_force_on(false);
         EnableWindow(force_, shutdown);
     }
+    // A new schedule never replaces an existing one; make that explicit before adding another.
+    bool confirm_additional_schedule() {
+        const ScheduleRecord* next = nullptr;
+        for (const auto& record : book_.list())
+            if (record.state == OccurrenceState::Scheduled && !record.paused && !record.conflict_with &&
+                (!next || effective_due_utc_ms(record) < effective_due_utc_ms(*next))) next = &record;
+        if (!next) return true;
+        const int action = static_cast<int>(next->action);
+        const std::wstring message = std::wstring(get_text(locale_, text::add_extra_prefix, text_en::add_extra_prefix)) +
+            get_text(locale_, text::actions[action], text_en::actions[action]) + L" · " +
+            local_time_at(effective_due_utc_ms(*next), locale_) +
+            get_text(locale_, text::add_extra_suffix, text_en::add_extra_suffix);
+        return MessageBoxW(window_, message.c_str(), get_text(locale_, text::add_extra_title, text_en::add_extra_title),
+            MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) == IDYES;
+    }
+    // "More time": add 10 min / 30 min / 1 h / 2 h to the selected schedule's current occurrence.
+    void add_time_menu(std::uint64_t selected, std::uint64_t occurrence) {
+        static constexpr unsigned minutes[] = {10, 30, 60, 120};
+        HMENU menu = CreatePopupMenu();
+        if (!menu) return;
+        for (size_t i = 0; i < std::size(minutes); ++i)
+            AppendMenuW(menu, MF_STRING, static_cast<UINT_PTR>(i + 1), get_text(locale_, text::more_time_items[i], text_en::more_time_items[i]));
+        RECT anchor{};
+        GetWindowRect(postpone_, &anchor);
+        SetForegroundWindow(window_);
+        const int chosen = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_LEFTALIGN | TPM_BOTTOMALIGN,
+            anchor.left, anchor.top, 0, window_, nullptr);
+        DestroyMenu(menu);
+        PostMessageW(window_, WM_NULL, 0, 0);
+        if (chosen < 1 || chosen > static_cast<int>(std::size(minutes))) return;
+        const auto now = clock_sample();
+        if (book_.postpone(selected, minutes[chosen - 1], now)) {
+            // Only warnings still ahead of the new deadline may fire again.
+            warnings_.reopen_ahead_of(occurrence, book_.remaining_ms(selected, now));
+        }
+    }
     void confirm_force() {
         set_force_on(!force_on_);  // owner-drawn: toggle by hand
         if (!force_on_) return;
@@ -907,6 +943,7 @@ class Panel {
                 set_text(error_, get_text(locale_, text::power_unavailable, text_en::power_unavailable));
                 return;
             }
+            if (!editing && !confirm_additional_schedule()) return;
             switch (selected_kind()) {
                 case ScheduleKind::Duration: ok = editing ? book_.edit(editing_id_, action, duration_text(), now) :
                     book_.create(action, duration_text(), now); break;
@@ -950,13 +987,8 @@ class Panel {
             if (const auto* record = selected_record()) {
                 const auto selected = record->id;
                 const auto occurrence = record->occurrence_id;
-                if (id == postpone_id) {
-                    const auto now = clock_sample();
-                    if (book_.postpone(selected, 10, now)) {
-                        // Only warnings still ahead of the new deadline may fire again.
-                        warnings_.reopen_ahead_of(occurrence, book_.remaining_ms(selected, now));
-                    }
-                } else if (id == pause_id) book_.set_paused(selected, !record->paused, clock_sample());
+                if (id == postpone_id) add_time_menu(selected, occurrence);
+                else if (id == pause_id) book_.set_paused(selected, !record->paused, clock_sample());
                 else if (id == erase_id) {
                     if (book_.erase(selected) && editing_id_ == selected) editing_id_ = 0;
                 } else book_.cancel(selected);

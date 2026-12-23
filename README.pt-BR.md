@@ -6,7 +6,7 @@ Agendador minimalista de desligamento, suspensão e hibernação para o Windows,
 
 ## O que faz
 
-Crazy Time programa desligar, suspender ou hibernar o Windows. Cada agendamento pode ser por duração (1 minuto a 7 dias), por data e hora, ou repetido nos dias da semana. Há vários agendamentos ao mesmo tempo, com editar, pausar, cancelar uma ocorrência, adiar 10 minutos e excluir. A lista é recuperada ao reabrir.
+Crazy Time programa desligar, suspender ou hibernar o Windows. Cada agendamento pode ser por duração (1 minuto a 7 dias), por data e hora, ou repetido nos dias da semana. Há vários agendamentos ao mesmo tempo, com editar, pausar, cancelar uma ocorrência, somar mais tempo (de 10 minutos a 2 horas) e excluir. Adicionar um agendamento nunca substitui outro existente, então o app pede confirmação quando já há um ativo. A lista é recuperada ao reabrir.
 
 - Avisos de contagem (30, 15, 10, 5 e 1 minuto) com som opcional.
 - Conflitos de horário são detectados e recusados.
